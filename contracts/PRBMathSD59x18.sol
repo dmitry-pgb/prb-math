@@ -5,13 +5,11 @@ import "./PRBMath.sol";
 
 /// @title PRBMathSD59x18
 /// @author Paul Razvan Berg
-/// @notice Smart contract library for advanced fixed-point math. It works with int256 numbers considered to have 18
+/// @notice Smart contract library for advanced fixed-point math that works with int256 numbers considered to have 18
 /// trailing decimals. We call this number representation signed 59.18-decimal fixed-point, since the numbers can have
 /// a sign and there can be up to 59 digits in the integer part and up to 18 decimals in the fractional part. The numbers
 /// are bound by the minimum and the maximum values permitted by the Solidity type int256.
 library PRBMathSD59x18 {
-    /// STORAGE ///
-
     /// @dev log2(e) as a signed 59.18-decimal fixed-point number.
     int256 internal constant LOG2_E = 1442695040888963407;
 
@@ -42,33 +40,23 @@ library PRBMathSD59x18 {
     ///
     /// @param x The number to calculate the absolute value for.
     /// @param result The absolute value of x.
-    function abs(PRBMath.SD59x18 memory x) internal pure returns (PRBMath.SD59x18 memory result) {
+    function abs(int256 x) internal pure returns (int256 result) {
         unchecked {
-            require(x.value > MIN_SD59x18);
-            result = PRBMath.SD59x18({ value: x.value < 0 ? -x.value : x.value });
+            require(x > MIN_SD59x18);
+            result = x < 0 ? -x : x;
         }
-    }
-
-    /// @notice Adds two signed 59.18-decimal fixed-point numbers together, returning a new signed 59.18-decimal
-    /// fixed-point number.
-    /// @param x The first signed 59.18-decimal fixed-point number to add.
-    /// @param y The second signed 59.18-decimal fixed-point number to add.
-    /// @param result The result as a signed 59.18 decimal fixed-point number.
-    function add(PRBMath.SD59x18 memory x, PRBMath.SD59x18 memory y) internal pure returns (PRBMath.SD59x18 memory result) {
-        result = PRBMath.SD59x18({ value: x.value + y.value });
     }
 
     /// @notice Calculates arithmetic average of x and y, rounding down.
     /// @param x The first operand as a signed 59.18-decimal fixed-point number.
     /// @param y The second operand as a signed 59.18-decimal fixed-point number.
     /// @return result The arithmetic average as a signed 59.18-decimal fixed-point number.
-    function avg(PRBMath.SD59x18 memory x, PRBMath.SD59x18 memory y) internal pure returns (PRBMath.SD59x18 memory result) {
+    function avg(int256 x, int256 y) internal pure returns (int256 result) {
         // The operations can never overflow.
         unchecked {
             // The last operand checks if both x and y are odd and if that is the case, we add 1 to the result. We need
             // to do this because if both numbers are odd, the 0.5 remainder gets truncated twice.
-            int256 rValue = (x.value >> 1) + (y.value >> 1) + (x.value & y.value & 1);
-            result = PRBMath.SD59x18({ value: rValue });
+            result = (x >> 1) + (y >> 1) + (x & y & 1);
         }
     }
 
@@ -82,19 +70,18 @@ library PRBMathSD59x18 {
     ///
     /// @param x The signed 59.18-decimal fixed-point number to ceil.
     /// @param result The least integer greater than or equal to x, as a signed 58.18-decimal fixed-point number.
-    function ceil(PRBMath.SD59x18 memory x) internal pure returns (PRBMath.SD59x18 memory result) {
-        require(x.value <= MAX_WHOLE_SD59x18);
+    function ceil(int256 x) internal pure returns (int256 result) {
+        require(x <= MAX_WHOLE_SD59x18);
         unchecked {
-            int256 remainder = x.value % SCALE;
+            int256 remainder = x % SCALE;
             if (remainder == 0) {
                 result = x;
             } else {
                 // Solidity uses C fmod style, which returns a modulus with the same sign as x.
-                int256 rValue = x.value - remainder;
-                if (x.value > 0) {
-                    rValue += SCALE;
+                result = x - remainder;
+                if (x > 0) {
+                    result += SCALE;
                 }
-                result = PRBMath.SD59x18({ value: rValue });
             }
         }
     }
@@ -115,18 +102,16 @@ library PRBMathSD59x18 {
     /// @param x The numerator as a signed 59.18-decimal fixed-point number.
     /// @param y The denominator as a signed 59.18-decimal fixed-point number.
     /// @param result The quotient as a signed 59.18-decimal fixed-point number.
-    function div(PRBMath.SD59x18 memory x, PRBMath.SD59x18 memory y) internal pure returns (PRBMath.SD59x18 memory result) {
-        int256 xValue = x.value;
-        int256 yValue = y.value;
-        require(xValue > type(int256).min);
-        require(yValue > type(int256).min);
+    function div(int256 x, int256 y) internal pure returns (int256 result) {
+        require(x > type(int256).min);
+        require(y > type(int256).min);
 
         // Get hold of the absolute values of x and y.
         uint256 ax;
         uint256 ay;
         unchecked {
-            ax = xValue < 0 ? uint256(-xValue) : uint256(xValue);
-            ay = yValue < 0 ? uint256(-yValue) : uint256(yValue);
+            ax = x < 0 ? uint256(-x) : uint256(x);
+            ay = y < 0 ? uint256(-y) : uint256(y);
         }
 
         // Compute the absolute value of (x*SCALE)÷y. The result must fit within int256.
@@ -137,19 +122,19 @@ library PRBMathSD59x18 {
         uint256 sx;
         uint256 sy;
         assembly {
-            sx := sgt(xValue, sub(0, 1))
-            sy := sgt(yValue, sub(0, 1))
+            sx := sgt(x, sub(0, 1))
+            sy := sgt(y, sub(0, 1))
         }
 
         // XOR over sx and sy. This is basically checking whether the inputs have the same sign. If yes, the result
         // should be positive. Otherwise, it should be negative.
-        result = PRBMath.SD59x18({ value: sx ^ sy == 1 ? -int256(rUnsigned) : int256(rUnsigned) });
+        result = sx ^ sy == 1 ? -int256(rUnsigned) : int256(rUnsigned);
     }
 
     /// @notice Returns Euler's number as a signed 59.18-decimal fixed-point number.
     /// @dev See https://en.wikipedia.org/wiki/E_(mathematical_constant).
-    function e() internal pure returns (PRBMath.SD59x18 memory result) {
-        result = PRBMath.SD59x18({ value: 2718281828459045235 });
+    function e() internal pure returns (int256 result) {
+        result = 2718281828459045235;
     }
 
     /// @notice Calculates the natural exponent of x.
@@ -166,20 +151,19 @@ library PRBMathSD59x18 {
     ///
     /// @param x The exponent as a signed 59.18-decimal fixed-point number.
     /// @return result The result as a signed 59.18-decimal fixed-point number.
-    function exp(PRBMath.SD59x18 memory x) internal pure returns (PRBMath.SD59x18 memory result) {
+    function exp(int256 x) internal pure returns (int256 result) {
         // Without this check, the value passed to "exp2" would be less than -59.794705707972522261.
-        if (x.value < -41446531673892822322) {
-            return PRBMath.SD59x18({ value: 0 });
+        if (x < -41446531673892822322) {
+            return 0;
         }
 
         // Without this check, the value passed to "exp2" would be greater than 192.
-        require(x.value < 133084258667509499441);
+        require(x < 133084258667509499441);
 
         // Do the fixed-point multiplication inline to save gas.
         unchecked {
-            int256 doubleScaleProduct = x.value * LOG2_E;
-            PRBMath.SD59x18 memory exponent = PRBMath.SD59x18({ value: (doubleScaleProduct + HALF_SCALE) / SCALE });
-            result = exp2(exponent);
+            int256 doubleScaleProduct = x * LOG2_E;
+            result = exp2((doubleScaleProduct + HALF_SCALE) / SCALE);
         }
     }
 
@@ -196,29 +180,26 @@ library PRBMathSD59x18 {
     ///
     /// @param x The exponent as a signed 59.18-decimal fixed-point number.
     /// @return result The result as a signed 59.18-decimal fixed-point number.
-    function exp2(PRBMath.SD59x18 memory x) internal pure returns (PRBMath.SD59x18 memory result) {
+    function exp2(int256 x) internal pure returns (int256 result) {
         // This works because 2^(-x) = 1/2^x.
-        if (x.value < 0) {
-            // 2**59.794705707972522262 is the maximum number whose inverse does not truncate down to zero.
-            if (x.value < -59794705707972522261) {
-                return PRBMath.SD59x18({ value: 0 });
+        if (x < 0) {
+            // 2^59.794705707972522262 is the maximum number whose inverse does not truncate down to zero.
+            if (x < -59794705707972522261) {
+                return 0;
             }
 
             // Do the fixed-point inversion inline to save gas. The numerator is SCALE * SCALE.
-            unchecked {
-                PRBMath.SD59x18 memory exponent = PRBMath.SD59x18({ value: -x.value });
-                result = PRBMath.SD59x18({ value: 1e36 / exp2(exponent).value });
-            }
+            unchecked { result = 1e36 / exp2(-x); }
         } else {
-            // 2**192 doesn't fit within the 192.64-bit fixed-point representation.
-            require(x.value < 192e18);
+            // 2^192 doesn't fit within the 192.64-bit fixed-point representation.
+            require(x < 192e18);
 
             unchecked {
-                // Convert x to the 192-64-bit fixed-point format.
-                uint256 x192x64 = (uint256(x.value) << 64) / uint256(SCALE);
+                // Convert x to the 192.64-bit fixed-point format.
+                uint256 x192x64 = (uint256(x) << 64) / uint256(SCALE);
 
                 // Safe to convert the result to int256 directly because the maximum input allowed is 192.
-                result = PRBMath.SD59x18({ value: int256(PRBMath.exp2(x192x64)) });
+                result = int256(PRBMath.exp2(x192x64));
             }
         }
     }
@@ -233,19 +214,18 @@ library PRBMathSD59x18 {
     ///
     /// @param x The signed 59.18-decimal fixed-point number to floor.
     /// @param result The greatest integer less than or equal to x, as a signed 58.18-decimal fixed-point number.
-    function floor(PRBMath.SD59x18 memory x) internal pure returns (PRBMath.SD59x18 memory result) {
-        require(x.value >= MIN_WHOLE_SD59x18);
+    function floor(int256 x) internal pure returns (int256 result) {
+        require(x >= MIN_WHOLE_SD59x18);
         unchecked {
-            int256 remainder = x.value % SCALE;
+            int256 remainder = x % SCALE;
             if (remainder == 0) {
                 result = x;
             } else {
                 // Solidity uses C fmod style, which returns a modulus with the same sign as x.
-                int256 rValue = x.value - remainder;
-                if (x.value < 0) {
-                    rValue -= SCALE;
+                result = x - remainder;
+                if (x < 0) {
+                    result -= SCALE;
                 }
-                result = PRBMath.SD59x18({ value: rValue });
             }
         }
     }
@@ -255,8 +235,8 @@ library PRBMathSD59x18 {
     /// @dev Based on the odd function definition. https://en.wikipedia.org/wiki/Fractional_part
     /// @param x The signed 59.18-decimal fixed-point number to get the fractional part of.
     /// @param result The fractional part of x as a signed 59.18-decimal fixed-point number.
-    function frac(PRBMath.SD59x18 memory x) internal pure returns (PRBMath.SD59x18 memory result) {
-        unchecked { result = PRBMath.SD59x18({ value: x.value % SCALE }); }
+    function frac(int256 x) internal pure returns (int256 result) {
+        unchecked { result = x % SCALE; }
     }
 
     /// @notice Converts a number from basic integer form to signed 59.18-decimal fixed-point representation.
@@ -267,10 +247,10 @@ library PRBMathSD59x18 {
     ///
     /// @param x The basic integer to convert.
     /// @param result The same number in signed 59.18-decimal fixed-point representation.
-    function fromInt(int256 x) internal pure returns (PRBMath.SD59x18 memory result) {
+    function fromInt(int256 x) internal pure returns (int256 result) {
         unchecked {
             require(x >= MIN_SD59x18 / SCALE && x <= MAX_SD59x18 / SCALE);
-            result = PRBMath.SD59x18({ value: x * SCALE });
+            result = x * SCALE;
         }
     }
 
@@ -283,22 +263,22 @@ library PRBMathSD59x18 {
     /// @param x The first operand as a signed 59.18-decimal fixed-point number.
     /// @param y The second operand as a signed 59.18-decimal fixed-point number.
     /// @return result The result as a signed 59.18-decimal fixed-point number.
-    function gm(PRBMath.SD59x18 memory x, PRBMath.SD59x18 memory y) internal pure returns (PRBMath.SD59x18 memory result) {
-        if (x.value == 0) {
-            return PRBMath.SD59x18({ value: 0 });
+    function gm(int256 x, int256 y) internal pure returns (int256 result) {
+        if (x == 0) {
+            return 0;
         }
 
         unchecked {
             // Checking for overflow this way is faster than letting Solidity do it.
-            int256 xy = x.value * y.value;
-            require(xy / x.value == y.value);
+            int256 xy = x * y;
+            require(xy / x == y);
 
             // The product cannot be negative.
             require(xy >= 0);
 
             // We don't need to multiply by the SCALE here because the x*y product had already picked up a factor of SCALE
             // during multiplication. See the comments within the "sqrt" function.
-            result = PRBMath.SD59x18({ value: int256(PRBMath.sqrt(uint256(xy))) });
+            result = int256(PRBMath.sqrt(uint256(xy)));
         }
     }
 
@@ -309,10 +289,10 @@ library PRBMathSD59x18 {
     ///
     /// @param x The signed 59.18-decimal fixed-point number for which to calculate the inverse.
     /// @return result The inverse as a signed 59.18-decimal fixed-point number.
-    function inv(PRBMath.SD59x18 memory x) internal pure returns (PRBMath.SD59x18 memory result) {
+    function inv(int256 x) internal pure returns (int256 result) {
         unchecked {
             // 1e36 is SCALE * SCALE.
-            result = PRBMath.SD59x18({ value: 1e36 / x.value });
+            result = 1e36 / x;
         }
     }
 
@@ -329,13 +309,10 @@ library PRBMathSD59x18 {
     ///
     /// @param x The signed 59.18-decimal fixed-point number for which to calculate the natural logarithm.
     /// @return result The natural logarithm as a signed 59.18-decimal fixed-point number.
-    function ln(PRBMath.SD59x18 memory x) internal pure returns (PRBMath.SD59x18 memory result) {
+    function ln(int256 x) internal pure returns (int256 result) {
         // Do the fixed-point multiplication inline to save gas. This is overflow-safe because the maximum value that log2(x)
         // can return is 195205294292027477728.
-        unchecked {
-            int256 rValue = (log2(x).value * SCALE) / LOG2_E;
-            result = PRBMath.SD59x18({ value: rValue });
-        }
+        unchecked { result = (log2(x) * SCALE) / LOG2_E; }
     }
 
     /// @notice Calculates the common logarithm of x.
@@ -351,107 +328,98 @@ library PRBMathSD59x18 {
     ///
     /// @param x The signed 59.18-decimal fixed-point number for which to calculate the common logarithm.
     /// @return result The common logarithm as a signed 59.18-decimal fixed-point number.
-    function log10(PRBMath.SD59x18 memory x) internal pure returns (PRBMath.SD59x18 memory result) {
-        int256 xValue = x.value;
-        require(xValue > 0);
+    function log10(int256 x) internal pure returns (int256 result) {
+        require(x > 0);
 
-        // Note that the "mul" in this block is the assembly mul operation, not the "mul" function defined in this
-        // contract.
-        int256 rValue;
-
+        // Note that the "mul" in this block is the assembly mul operation, not the "mul" function defined in this contract.
         // prettier-ignore
         assembly {
-            switch xValue
-            case 1 { rValue := mul(SCALE, sub(0, 18)) }
-            case 10 { rValue := mul(SCALE, sub(1, 18)) }
-            case 100 { rValue := mul(SCALE, sub(2, 18)) }
-            case 1000 { rValue := mul(SCALE, sub(3, 18)) }
-            case 10000 { rValue := mul(SCALE, sub(4, 18)) }
-            case 100000 { rValue := mul(SCALE, sub(5, 18)) }
-            case 1000000 { rValue := mul(SCALE, sub(6, 18)) }
-            case 10000000 { rValue := mul(SCALE, sub(7, 18)) }
-            case 100000000 { rValue := mul(SCALE, sub(8, 18)) }
-            case 1000000000 { rValue := mul(SCALE, sub(9, 18)) }
-            case 10000000000 { rValue := mul(SCALE, sub(10, 18)) }
-            case 100000000000 { rValue := mul(SCALE, sub(11, 18)) }
-            case 1000000000000 { rValue := mul(SCALE, sub(12, 18)) }
-            case 10000000000000 { rValue := mul(SCALE, sub(13, 18)) }
-            case 100000000000000 { rValue := mul(SCALE, sub(14, 18)) }
-            case 1000000000000000 { rValue := mul(SCALE, sub(15, 18)) }
-            case 10000000000000000 { rValue := mul(SCALE, sub(16, 18)) }
-            case 100000000000000000 { rValue := mul(SCALE, sub(17, 18)) }
-            case 1000000000000000000 { rValue := 0 }
-            case 10000000000000000000 { rValue := SCALE }
-            case 100000000000000000000 { rValue := mul(SCALE, 2) }
-            case 1000000000000000000000 { rValue := mul(SCALE, 3) }
-            case 10000000000000000000000 { rValue := mul(SCALE, 4) }
-            case 100000000000000000000000 { rValue := mul(SCALE, 5) }
-            case 1000000000000000000000000 { rValue := mul(SCALE, 6) }
-            case 10000000000000000000000000 { rValue := mul(SCALE, 7) }
-            case 100000000000000000000000000 { rValue := mul(SCALE, 8) }
-            case 1000000000000000000000000000 { rValue := mul(SCALE, 9) }
-            case 10000000000000000000000000000 { rValue := mul(SCALE, 10) }
-            case 100000000000000000000000000000 { rValue := mul(SCALE, 11) }
-            case 1000000000000000000000000000000 { rValue := mul(SCALE, 12) }
-            case 10000000000000000000000000000000 { rValue := mul(SCALE, 13) }
-            case 100000000000000000000000000000000 { rValue := mul(SCALE, 14) }
-            case 1000000000000000000000000000000000 { rValue := mul(SCALE, 15) }
-            case 10000000000000000000000000000000000 { rValue := mul(SCALE, 16) }
-            case 100000000000000000000000000000000000 { rValue := mul(SCALE, 17) }
-            case 1000000000000000000000000000000000000 { rValue := mul(SCALE, 18) }
-            case 10000000000000000000000000000000000000 { rValue := mul(SCALE, 19) }
-            case 100000000000000000000000000000000000000 { rValue := mul(SCALE, 20) }
-            case 1000000000000000000000000000000000000000 { rValue := mul(SCALE, 21) }
-            case 10000000000000000000000000000000000000000 { rValue := mul(SCALE, 22) }
-            case 100000000000000000000000000000000000000000 { rValue := mul(SCALE, 23) }
-            case 1000000000000000000000000000000000000000000 { rValue := mul(SCALE, 24) }
-            case 10000000000000000000000000000000000000000000 { rValue := mul(SCALE, 25) }
-            case 100000000000000000000000000000000000000000000 { rValue := mul(SCALE, 26) }
-            case 1000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 27) }
-            case 10000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 28) }
-            case 100000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 29) }
-            case 1000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 30) }
-            case 10000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 31) }
-            case 100000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 32) }
-            case 1000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 33) }
-            case 10000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 34) }
-            case 100000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 35) }
-            case 1000000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 36) }
-            case 10000000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 37) }
-            case 100000000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 38) }
-            case 1000000000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 39) }
-            case 10000000000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 40) }
-            case 100000000000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 41) }
-            case 1000000000000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 42) }
-            case 10000000000000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 43) }
-            case 100000000000000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 44) }
-            case 1000000000000000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 45) }
-            case 10000000000000000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 46) }
-            case 100000000000000000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 47) }
-            case 1000000000000000000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 48) }
-            case 10000000000000000000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 49) }
-            case 100000000000000000000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 50) }
-            case 1000000000000000000000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 51) }
-            case 10000000000000000000000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 52) }
-            case 100000000000000000000000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 53) }
-            case 1000000000000000000000000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 54) }
-            case 10000000000000000000000000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 55) }
-            case 100000000000000000000000000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 56) }
-            case 1000000000000000000000000000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 57) }
-            case 10000000000000000000000000000000000000000000000000000000000000000000000000000 { rValue := mul(SCALE, 58) }
+            switch x
+            case 1 { result := mul(SCALE, sub(0, 18)) }
+            case 10 { result := mul(SCALE, sub(1, 18)) }
+            case 100 { result := mul(SCALE, sub(2, 18)) }
+            case 1000 { result := mul(SCALE, sub(3, 18)) }
+            case 10000 { result := mul(SCALE, sub(4, 18)) }
+            case 100000 { result := mul(SCALE, sub(5, 18)) }
+            case 1000000 { result := mul(SCALE, sub(6, 18)) }
+            case 10000000 { result := mul(SCALE, sub(7, 18)) }
+            case 100000000 { result := mul(SCALE, sub(8, 18)) }
+            case 1000000000 { result := mul(SCALE, sub(9, 18)) }
+            case 10000000000 { result := mul(SCALE, sub(10, 18)) }
+            case 100000000000 { result := mul(SCALE, sub(11, 18)) }
+            case 1000000000000 { result := mul(SCALE, sub(12, 18)) }
+            case 10000000000000 { result := mul(SCALE, sub(13, 18)) }
+            case 100000000000000 { result := mul(SCALE, sub(14, 18)) }
+            case 1000000000000000 { result := mul(SCALE, sub(15, 18)) }
+            case 10000000000000000 { result := mul(SCALE, sub(16, 18)) }
+            case 100000000000000000 { result := mul(SCALE, sub(17, 18)) }
+            case 1000000000000000000 { result := 0 }
+            case 10000000000000000000 { result := SCALE }
+            case 100000000000000000000 { result := mul(SCALE, 2) }
+            case 1000000000000000000000 { result := mul(SCALE, 3) }
+            case 10000000000000000000000 { result := mul(SCALE, 4) }
+            case 100000000000000000000000 { result := mul(SCALE, 5) }
+            case 1000000000000000000000000 { result := mul(SCALE, 6) }
+            case 10000000000000000000000000 { result := mul(SCALE, 7) }
+            case 100000000000000000000000000 { result := mul(SCALE, 8) }
+            case 1000000000000000000000000000 { result := mul(SCALE, 9) }
+            case 10000000000000000000000000000 { result := mul(SCALE, 10) }
+            case 100000000000000000000000000000 { result := mul(SCALE, 11) }
+            case 1000000000000000000000000000000 { result := mul(SCALE, 12) }
+            case 10000000000000000000000000000000 { result := mul(SCALE, 13) }
+            case 100000000000000000000000000000000 { result := mul(SCALE, 14) }
+            case 1000000000000000000000000000000000 { result := mul(SCALE, 15) }
+            case 10000000000000000000000000000000000 { result := mul(SCALE, 16) }
+            case 100000000000000000000000000000000000 { result := mul(SCALE, 17) }
+            case 1000000000000000000000000000000000000 { result := mul(SCALE, 18) }
+            case 10000000000000000000000000000000000000 { result := mul(SCALE, 19) }
+            case 100000000000000000000000000000000000000 { result := mul(SCALE, 20) }
+            case 1000000000000000000000000000000000000000 { result := mul(SCALE, 21) }
+            case 10000000000000000000000000000000000000000 { result := mul(SCALE, 22) }
+            case 100000000000000000000000000000000000000000 { result := mul(SCALE, 23) }
+            case 1000000000000000000000000000000000000000000 { result := mul(SCALE, 24) }
+            case 10000000000000000000000000000000000000000000 { result := mul(SCALE, 25) }
+            case 100000000000000000000000000000000000000000000 { result := mul(SCALE, 26) }
+            case 1000000000000000000000000000000000000000000000 { result := mul(SCALE, 27) }
+            case 10000000000000000000000000000000000000000000000 { result := mul(SCALE, 28) }
+            case 100000000000000000000000000000000000000000000000 { result := mul(SCALE, 29) }
+            case 1000000000000000000000000000000000000000000000000 { result := mul(SCALE, 30) }
+            case 10000000000000000000000000000000000000000000000000 { result := mul(SCALE, 31) }
+            case 100000000000000000000000000000000000000000000000000 { result := mul(SCALE, 32) }
+            case 1000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 33) }
+            case 10000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 34) }
+            case 100000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 35) }
+            case 1000000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 36) }
+            case 10000000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 37) }
+            case 100000000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 38) }
+            case 1000000000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 39) }
+            case 10000000000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 40) }
+            case 100000000000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 41) }
+            case 1000000000000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 42) }
+            case 10000000000000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 43) }
+            case 100000000000000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 44) }
+            case 1000000000000000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 45) }
+            case 10000000000000000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 46) }
+            case 100000000000000000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 47) }
+            case 1000000000000000000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 48) }
+            case 10000000000000000000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 49) }
+            case 100000000000000000000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 50) }
+            case 1000000000000000000000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 51) }
+            case 10000000000000000000000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 52) }
+            case 100000000000000000000000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 53) }
+            case 1000000000000000000000000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 54) }
+            case 10000000000000000000000000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 55) }
+            case 100000000000000000000000000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 56) }
+            case 1000000000000000000000000000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 57) }
+            case 10000000000000000000000000000000000000000000000000000000000000000000000000000 { result := mul(SCALE, 58) }
             default {
-                rValue := MAX_SD59x18
+                result := MAX_SD59x18
             }
         }
 
-        if (rValue != MAX_SD59x18) {
-            result = PRBMath.SD59x18({ value: rValue });
-        } else {
+        if (result == MAX_SD59x18) {
             // Do the fixed-point division inline to save gas. The denominator is log2(10).
-            unchecked {
-                rValue = (log2(x).value * SCALE) / 3321928094887362347;
-                result = PRBMath.SD59x18({ value: rValue });
-            }
+            unchecked { result = (log2(x) * SCALE) / 3321928094887362347; }
         }
     }
 
@@ -468,35 +436,34 @@ library PRBMathSD59x18 {
     ///
     /// @param x The signed 59.18-decimal fixed-point number for which to calculate the binary logarithm.
     /// @return result The binary logarithm as a signed 59.18-decimal fixed-point number.
-    function log2(PRBMath.SD59x18 memory x) internal pure returns (PRBMath.SD59x18 memory result) {
-        int256 xValue = x.value;
-        require(xValue > 0);
+    function log2(int256 x) internal pure returns (int256 result) {
+        require(x > 0);
         unchecked {
             // This works because log2(x) = -log2(1/x).
             int256 sign;
-            if (xValue >= SCALE) {
+            if (x >= SCALE) {
                 sign = 1;
             } else {
                 sign = -1;
                 // Do the fixed-point inversion inline to save gas. The numerator is SCALE * SCALE.
                 assembly {
-                    xValue := div(1000000000000000000000000000000000000, xValue)
+                    x := div(1000000000000000000000000000000000000, x)
                 }
             }
 
             // Calculate the integer part of the logarithm and add it to the result and finally calculate y = x * 2^(-n).
-            uint256 n = PRBMath.mostSignificantBit(uint256(xValue / SCALE));
+            uint256 n = PRBMath.mostSignificantBit(uint256(x / SCALE));
 
             // The integer part of the logarithm as a signed 59.18-decimal fixed-point number. The operation can't overflow
             // because n is maximum 255, SCALE is 1e18 and sign is either 1 or -1.
-            int256 rValue = int256(n) * SCALE;
+            result = int256(n) * SCALE;
 
             // This is y = x * 2^(-n).
-            int256 y = xValue >> n;
+            int256 y = x >> n;
 
             // If y = 1, the fractional part is zero.
             if (y == SCALE) {
-                return PRBMath.SD59x18({ value: rValue * sign });
+                return result * sign;
             }
 
             // Calculate the fractional part via the iterative approximation.
@@ -507,13 +474,13 @@ library PRBMathSD59x18 {
                 // Is y^2 > 2 and so in the range [2,4)?
                 if (y >= 2 * SCALE) {
                     // Add the 2^(-m) factor to the logarithm.
-                    rValue += delta;
+                    result += delta;
 
                     // Corresponds to z/2 on Wikipedia.
                     y >>= 1;
                 }
             }
-            result = PRBMath.SD59x18({ value: rValue * sign });
+            result *= sign;
         }
     }
 
@@ -533,17 +500,15 @@ library PRBMathSD59x18 {
     /// @param x The multiplicand as a signed 59.18-decimal fixed-point number.
     /// @param y The multiplier as a signed 59.18-decimal fixed-point number.
     /// @return result The result as a signed 59.18-decimal fixed-point number.
-    function mul(PRBMath.SD59x18 memory x, PRBMath.SD59x18 memory y) internal pure returns (PRBMath.SD59x18 memory result) {
-        int256 xValue = x.value;
-        int256 yValue = y.value;
-        require(xValue > MIN_SD59x18);
-        require(yValue > MIN_SD59x18);
+    function mul(int256 x, int256 y) internal pure returns (int256 result) {
+        require(x > MIN_SD59x18);
+        require(y > MIN_SD59x18);
 
         unchecked {
             uint256 ax;
             uint256 ay;
-            ax = xValue < 0 ? uint256(-xValue) : uint256(xValue);
-            ay = yValue < 0 ? uint256(-yValue) : uint256(yValue);
+            ax = x < 0 ? uint256(-x) : uint256(x);
+            ay = y < 0 ? uint256(-y) : uint256(y);
 
             uint256 rUnsigned = PRBMath.mulDivFixedPoint(ax, ay);
             require(rUnsigned <= uint256(MAX_SD59x18));
@@ -551,16 +516,16 @@ library PRBMathSD59x18 {
             uint256 sx;
             uint256 sy;
             assembly {
-                sx := sgt(xValue, sub(0, 1))
-                sy := sgt(yValue, sub(0, 1))
+                sx := sgt(x, sub(0, 1))
+                sy := sgt(y, sub(0, 1))
             }
-            result = PRBMath.SD59x18({ value: sx ^ sy == 1 ? -int256(rUnsigned) : int256(rUnsigned) });
+            result = sx ^ sy == 1 ? -int256(rUnsigned) : int256(rUnsigned);
         }
     }
 
     /// @notice Returns PI as a signed 59.18-decimal fixed-point number.
-    function pi() internal pure returns (PRBMath.SD59x18 memory result) {
-        result = PRBMath.SD59x18({ value: 3141592653589793238 });
+    function pi() internal pure returns (int256 result) {
+        result = 3141592653589793238;
     }
 
     /// @notice Raises x to the power of y.
@@ -578,9 +543,9 @@ library PRBMathSD59x18 {
     /// @param x Number to raise to given power y, as a signed 59.18-decimal fixed-point number.
     /// @param y Exponent to raise x to, as a signed 59.18-decimal fixed-point number.
     /// @return result x raised to power y, as a signed 59.18-decimal fixed-point number.
-    function pow(PRBMath.SD59x18 memory x, PRBMath.SD59x18 memory y) internal pure returns (PRBMath.SD59x18 memory result) {
-        if (x.value == 0) {
-            return PRBMath.SD59x18({ value: y.value == 0 ? SCALE : int256(0) });
+    function pow(int256 x, int256 y) internal pure returns (int256 result) {
+        if (x == 0) {
+            return y == 0 ? SCALE : int256(0);
         } else {
             result = exp2(mul(log2(x), y));
         }
@@ -602,8 +567,8 @@ library PRBMathSD59x18 {
     /// @param x The base as a signed 59.18-decimal fixed-point number.
     /// @param y The exponent as an uint256.
     /// @return result The result as a signed 59.18-decimal fixed-point number.
-    function powu(PRBMath.SD59x18 memory x, uint256 y) internal pure returns (PRBMath.SD59x18 memory result) {
-        uint256 xAbs = uint256(abs(x).value);
+    function powu(int256 x, uint256 y) internal pure returns (int256 result) {
+        uint256 xAbs = uint256(abs(x));
 
         // Calculate the first iteration of the loop in advance.
         uint256 rAbs = y & 1 > 0 ? xAbs : uint256(SCALE);
@@ -622,13 +587,13 @@ library PRBMathSD59x18 {
         require(rAbs <= uint256(MAX_SD59x18));
 
         // Is the base negative and the exponent an odd number?
-        bool isNegative = x.value < 0 && y & 1 == 1;
-        result = PRBMath.SD59x18({ value: isNegative ? -int256(rAbs) : int256(rAbs) });
+        bool isNegative = x < 0 && y & 1 == 1;
+        result = isNegative ? -int256(rAbs) : int256(rAbs);
     }
 
     /// @notice Returns 1 as a signed 59.18-decimal fixed-point number.
-    function scale() internal pure returns (PRBMath.SD59x18 memory result) {
-        result = PRBMath.SD59x18({ value: SCALE });
+    function scale() internal pure returns (int256 result) {
+        result = SCALE;
     }
 
     /// @notice Calculates the square root of x, rounding down.
@@ -643,30 +608,20 @@ library PRBMathSD59x18 {
     ///
     /// @param x The signed 59.18-decimal fixed-point number for which to calculate the square root.
     /// @return result The result as a signed 59.18-decimal fixed-point .
-    function sqrt(PRBMath.SD59x18 memory x) internal pure returns (PRBMath.SD59x18 memory result) {
-        require(x.value >= 0);
-        require(x.value < 57896044618658097711785492504343953926634992332820282019729);
+    function sqrt(int256 x) internal pure returns (int256 result) {
+        require(x >= 0);
+        require(x < 57896044618658097711785492504343953926634992332820282019729);
         unchecked {
             // Multiply x by the SCALE to account for the factor of SCALE that is picked up when multiplying two signed
             // 59.18-decimal fixed-point numbers together (in this case, those two numbers are both the square root).
-            int256 rValue = int256(PRBMath.sqrt(uint256(x.value * SCALE)));
-            result = PRBMath.SD59x18({ value: rValue });
+            result = int256(PRBMath.sqrt(uint256(x * SCALE)));
         }
-    }
-
-    /// @notice Subtracts one signed 59.18-decimal fixed-point number from another one, returning a new signed 59.18-decimal
-    /// fixed-point number.
-    /// @param x The signed 59.18-decimal fixed-point number from which to subtract the other one.
-    /// @param y The signed 59.18-decimal fixed-point number to subtract from the other one.
-    /// @param result The result as a signed 59.18 decimal fixed-point number.
-    function sub(PRBMath.SD59x18 memory x, PRBMath.SD59x18 memory y) internal pure returns (PRBMath.SD59x18 memory result) {
-        result = PRBMath.SD59x18({ value: x.value - y.value });
     }
 
     /// @notice Converts a signed 59.18-decimal fixed-point number to basic integer form, rounding down in the process.
     /// @param x The signed 59.18-decimal fixed-point number to convert.
     /// @return result The same number in basic integer form.
-    function toInt(PRBMath.SD59x18 memory x) internal pure returns (int256 result) {
-        unchecked { result = x.value / SCALE; }
+    function toInt(int256 x) internal pure returns (int256 result) {
+        unchecked { result = x / SCALE; }
     }
 }
