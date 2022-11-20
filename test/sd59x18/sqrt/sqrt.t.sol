@@ -82,12 +82,7 @@ contract SD59x18__SqrtTest is SD59x18__BaseTest {
         );
         sets.push(set({ x: 1e58, expected: 1e38 }));
         sets.push(set({ x: 5e58, expected: 223606797749978969640_917366873127623544 }));
-        sets.push(
-            set({
-                x: 57896044618658097711785492504343953926634_992332820282019728,
-                expected: 240615969168004511545_033772477625056927
-            })
-        );
+        sets.push(set({ x: MAX_PERMITTED, expected: 240615969168004511545_033772477625056927 }));
         return sets;
     }
 
